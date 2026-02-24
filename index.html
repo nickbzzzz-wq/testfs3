@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="windows-1251">
+    <title>Тест оплаты</title>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.7.2/jquery.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 200px;
+            margin: 0;
+            background: #f5f5f5;
+        }
+        #pay-btn {
+            padding: 14px 32px;
+            font-size: 16px;
+            background: #e85d00;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #pay-btn:hover { background: #c24d00; }
+        #pay-btn:disabled { background: #aaa; cursor: not-allowed; }
+        #msg-btn {
+            padding: 14px 32px;
+            font-size: 16px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+        #msg-btn:hover { background: #1565C0; }
+        #msg-btn:disabled { background: #aaa; cursor: not-allowed; }
+        #invite-btn {
+            padding: 14px 32px;
+            font-size: 16px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+        #invite-btn:hover { background: #388E3C; }
+        #invite-btn:disabled { background: #aaa; cursor: not-allowed; }
+        #wall-btn {
+            padding: 14px 32px;
+            font-size: 16px;
+            background: #FF9800;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+        #wall-btn:hover { background: #E65100; }
+        #wall-btn:disabled { background: #aaa; cursor: not-allowed; }
+        #status {
+            margin-top: 16px;
+            font-size: 14px;
+            color: #333;
+            min-height: 20px;
+        }
+    </style>
+</head>
+<body>
+    <button id="pay-btn" onclick="doPayment()">Оплатить 1 ФМ</button>
+    <button id="msg-btn" onclick="doSendMessages()">✉ Отправить друзьям</button>
+    <button id="invite-btn" onclick="doSendInvite()">🎮 Пригласить в игру</button>
+    <button id="wall-btn" onclick="doPostOnWall()">📸 Опубликовать на стене</button>
+    <div id="status"></div>
+    <script>
+        // ============================
+        // НАСТРОЙКИ ПРИЛОЖЕНИЯ
+        // ============================
+        var APP_ID         = "1573091";       // <-- вставьте appId вашего приложения
+        var APP_CLIENT_KEY = "35d0402ced8e757ea6aaef9064f796e1";   // <-- вставьте клиентский ключ
+        // ============================
+        // Параметры товара
+        // ============================
+        var ITEM = {
+            itemId:       1,               // уникальный ID товара в вашем приложении
+            name:         "Тестовый товар",
+            priceFmCents: 100,             // 100 ФМ-центов = 1 ФМ
+            picUrl:       "",              // URL картинки товара (необязательно)
+            amount:       1,
+            isDebug:      1               // 1 = тестовый режим, деньги не списываются
+                                          // поменяйте на 0 для боевого режима
+        };
+        // ============================
+        // Инициализация JS API
+        // ============================
+        // Функция парсинга GET-параметров из URL iframe
+        $.urlParam = function(name) {
+            var results = new RegExp('[\\\\?&]' + name + '=([^&#]*)').exec(window.location.href);
+            return results ? decodeURIComponent(results[1]) : null;
+        };
+        var client = null;
+        var fsapi_url = $.urlParam('fsapi');
+        if (fsapi_url) {
+            // Загружаем библиотеку JS API с сервера Фотостраны
+            $.getScript(fsapi_url, function() {
+                client = new fsapi(APP_ID, APP_CLIENT_KEY);
+                client.init(function(err) {
+                    setStatus("Ошибка инициализации API: " + JSON.stringify(err), "red");
+                });
+                setStatus("API инициализирован. Готов к оплате.", "green");
+            });
+        } else {
+            // Если открыт не в iframe Фотостраны — предупреждение
+            setStatus("⚠ Приложение запущено вне Фотостраны. API недоступен.", "orange");
+        }
+        // ============================
+        // Обработчик кнопки публикации на стене
+        // ============================
+        function doPostOnWall() {
+            if (!client) { setStatus("API ещё не инициализирован.", "red"); return; }
+            document.getElementById('wall-btn').disabled = true;
+            setStatus("Открываем окно публикации...", "#555");
+            client.event("postUserEventOnWall", function(result) {
+                document.getElementById('wall-btn').disabled = false;
+                if (result && result.result === "success") {
+                    setStatus("✅ Пост опубликован! postId: " + result.postId, "green");
+                } else if (result && result.result === "close") {
+                    setStatus("🚪 Окно закрыто.", "#777");
+                } else {
+                    setStatus("⚠ Ошибка: " + JSON.stringify(result), "red");
+                }
+            }, {
+                text: "Я получил сладкую конфетку в игре! Присоединяйся!",
+                imgUrl: "https://testfs2-nz91.vercel.app/candy.png",
+                callToAction: "Играть",
+                title: "Сладкая победа!"
+            });
+        }
+        // ============================
+        // Обработчик кнопки отправки сообщений
+        // ============================
+        function doSendMessages() {
+            if (!client) { setStatus("API ещё не инициализирован.", "red"); return; }
+            document.getElementById('msg-btn').disabled = true;
+            setStatus("Открываем окно отправки сообщений...", "#555");
+            client.event("sendMessages", function(result) {
+                document.getElementById('msg-btn').disabled = false;
+                if (result && result.sent) {
+                    setStatus("✅ Сообщение отправлено: " + result.sent, "green");
+                } else if (result && result.rejectedByUnnotified) {
+                    setStatus("⚠ Не получили сообщение: " + result.rejectedByUnnotified, "orange");
+                } else {
+                    setStatus("🚪 Окно закрыто без отправки.", "#777");
+                }
+            }, {
+                message: "Привет это мое первое приложение - давайте играть вместе!",
+                type: 1,
+                showCheckAll: 1
+            });
+        }
+        // ============================
+        // Обработчик кнопки приглашения в игру
+        // ============================
+        function doSendInvite() {
+            if (!client) { setStatus("API ещё не инициализирован.", "red"); return; }
+            document.getElementById('invite-btn').disabled = true;
+            setStatus("Открываем окно приглашения...", "#555");
+            client.event("sendMessageAndInvite", function(result) {
+                document.getElementById('invite-btn').disabled = false;
+                if (result && (result.messSent > 0 || result.invSent > 0)) {
+                    setStatus(
+                        "✅ Сообщений отправлено: " + (result.messSent || 0) +
+                        ", приглашений: " + (result.invSent || 0),
+                        "green"
+                    );
+                } else {
+                    setStatus("🚪 Окно закрыто без отправки.", "#777");
+                }
+            }, {
+                message: "Привет! Присоединяйся ко мне в игре на Фотостране!"
+            });
+        }
+        // ============================
+        // Обработчик кнопки оплаты
+        // ============================
+        function doPayment() {
+            if (!client) {
+                setStatus("API ещё не инициализирован.", "red");
+                return;
+            }
+            document.getElementById('pay-btn').disabled = true;
+            setStatus("Открываем окно оплаты...", "#555");
+            client.event("buyItemCallback", function(result) {
+                document.getElementById('pay-btn').disabled = false;
+                if (result.result === "success") {
+                    setStatus(
+                        "✅ Оплата прошла! transactionId: " + result.transactionId,
+                        "green"
+                    );
+                } else if (result.result === "cancel") {
+                    setStatus("❌ Оплата отменена пользователем.", "orange");
+                } else if (result.result === "close") {
+                    setStatus("🚪 Окно оплаты закрыто.", "#777");
+                } else {
+                    setStatus("⚠ Ошибка оплаты: " + JSON.stringify(result), "red");
+                }
+            }, ITEM);
+        }
+        // ============================
+        // Вспомогательная функция
+        // ============================
+        function setStatus(msg, color) {
+            var el = document.getElementById('status');
+            el.style.color = color || '#333';
+            el.innerHTML = msg;
+        }
+    </script>
+</body>
+</html>
