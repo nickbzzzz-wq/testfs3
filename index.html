@@ -66,6 +66,19 @@
         }
         #wall-btn:hover { background: #E65100; }
         #wall-btn:disabled { background: #aaa; cursor: not-allowed; }
+        #fav-btn {
+            padding: 14px 32px;
+            font-size: 16px;
+            background: #9C27B0;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+        #fav-btn:hover { background: #6A1B9A; }
+        #fav-btn:disabled { background: #aaa; cursor: not-allowed; }
         #status {
             margin-top: 16px;
             font-size: 14px;
@@ -79,6 +92,7 @@
     <button id="msg-btn" onclick="doSendMessages()">✉ Отправить друзьям</button>
     <button id="invite-btn" onclick="doSendInvite()">🎮 Пригласить в игру</button>
     <button id="wall-btn" onclick="doPostOnWall()">📸 Опубликовать на стене</button>
+    <button id="fav-btn" onclick="doAddToFav()">⭐ Добавить в избранное</button>
     <div id="status"></div>
     <script>
         // ============================
@@ -120,6 +134,34 @@
         } else {
             // Если открыт не в iframe Фотостраны — предупреждение
             setStatus("⚠ Приложение запущено вне Фотостраны. API недоступен.", "orange");
+        }
+        // ============================
+        // Обработчик кнопки "Добавить в избранное"
+        // ============================
+        function doAddToFav() {
+            if (!client) { setStatus("API ещё не инициализирован.", "red"); return; }
+            document.getElementById('fav-btn').disabled = true;
+            setStatus("Проверяем возможность добавления...", "#555");
+            // Сначала проверяем можно ли добавить
+            client.event("isAddAppToFavAllowed", function(result) {
+                if (result && result.canFav == 1) {
+                    // Можно — показываем диалог
+                    setStatus("Открываем окно добавления в избранное...", "#555");
+                    client.event("addAppToFav", function(res) {
+                        document.getElementById('fav-btn').disabled = false;
+                        if (res && res.status) {
+                            setStatus("⭐ Приложение добавлено в избранное!", "green");
+                        } else if (res && res.error) {
+                            setStatus("⚠ Ошибка: " + JSON.stringify(res.error), "red");
+                        } else {
+                            setStatus("🚪 Окно закрыто без добавления.", "#777");
+                        }
+                    }, {});
+                } else {
+                    document.getElementById('fav-btn').disabled = false;
+                    setStatus("❌ Нельзя добавить в избранное — уже добавлено или достигнут лимит.", "orange");
+                }
+            }, {});
         }
         // ============================
         // Обработчик кнопки публикации на стене
